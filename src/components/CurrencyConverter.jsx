@@ -1,42 +1,124 @@
 
-import React, { useState } from "react";
+import { useState } from "react";
 
-function Beneficiary() {
-  const [name, setName] = useState("");
-  const [account, setAccount] = useState("");
-  const [country, setCountry] = useState("");
+function CurrencyConverter() {
+  const [amount, setAmount] = useState("1000");
+  const [from, setFrom] = useState("INR");
+  const [to, setTo] = useState("EUR");
 
-  function handleSubmit(e) {
+  const [rate, setRate] = useState(null);
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function convertCurrency(e) {
     e.preventDefault();
 
-    if (!name || !account || !country) {
-      alert("Please fill all fields");
+    const value = Number(amount);
+
+    if (!Number.isFinite(value) || value <= 0) {
+      setError("Enter a valid positive amount");
+      setResult(null);
       return;
     }
 
-    alert("Beneficiary details submitted");
+    if (from === to) {
+      setRate(1);
+      setResult(value);
+      setError("");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError("");
+
+      const url =
+        `https://api.frankfurter.dev/v1/latest?base=${from}&symbols=${to}`;
+
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        throw new Error("Unable to fetch exchange rate");
+      }
+
+      const data = await response.json();
+
+      const exchangeRate = data.rates[to];
+
+      if (!exchangeRate) {
+        throw new Error("Exchange rate not available");
+      }
+
+      const converted = value * exchangeRate;
+
+      setRate(exchangeRate);
+      setResult(converted);
+
+    } catch (err) {
+      setError(err.message);
+      setResult(null);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <input
-        placeholder="Beneficiary name"
-        onChange={(e) => setName(e.target.value)}
-      />
+    <div className="page">
+      <h2>Currency Converter</h2>
 
-      <input
-        placeholder="Account number"
-        onChange={(e) => setAccount(e.target.value)}
-      />
+      <form onSubmit={convertCurrency}>
+        <input
+          type="number"
+          min="0"
+          step="any"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          placeholder="Enter amount"
+        />
 
-      <input
-        placeholder="Country"
-        onChange={(e) => setCountry(e.target.value)}
-      />
+        <label>From Currency</label>
+        <select
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+        >
+          <option value="INR">INR</option>
+          <option value="EUR">EUR</option>
+          <option value="USD">USD</option>
+          <option value="GBP">GBP</option>
+        </select>
 
-      <button type="submit">Submit</button>
-    </form>
+        <label>To Currency</label>
+        <select
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+        >
+          <option value="EUR">EUR</option>
+          <option value="INR">INR</option>
+          <option value="USD">USD</option>
+          <option value="GBP">GBP</option>
+        </select>
+
+        <button type="submit">Convert</button>
+      </form>
+
+      {loading && <p>Fetching exchange rate...</p>}
+
+      {error && <p className="error">{error}</p>}
+
+      {result !== null && (
+        <div>
+          <h3>
+            Converted Amount: {result.toFixed(2)} {to}
+          </h3>
+
+          <p>
+            1 {from} = {rate} {to}
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
-export default Beneficiary;
+export default CurrencyConverter;
